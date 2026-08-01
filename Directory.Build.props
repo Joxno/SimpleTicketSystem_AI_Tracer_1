@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <!-- Enable recommended code analysis rules from the .NET SDK -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>MA0016</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Meziantou.Analyzer: 300+ rules for best practices, bugs, and performance -->
+    <PackageReference Include="Meziantou.Analyzer" Version="2.*" PrivateAssets="all" />
+    
+    <!-- Roslynator.Analyzers: General C# code quality and language rules -->
+    <PackageReference Include="Roslynator.Analyzers" Version="4.*" PrivateAssets="all" />
+
+    <!-- StyleCop.Analyzers: Coding conventions, naming, documentation, and layout rules (~700+ rules) -->
+    <PackageReference Include="StyleCop.Analyzers" Version="1.1.*" PrivateAssets="all" />
+
+    <!-- SonarAnalyzer.CSharp: Security, bugs, and code smell detection (SonarQube/SonarCloud integration) -->
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="9.*" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

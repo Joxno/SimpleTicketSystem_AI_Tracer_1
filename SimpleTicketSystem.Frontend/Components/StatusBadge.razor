@@ -1,0 +1,16 @@
+@using SimpleTicketSystem.Frontend.Services
+
+<MudChip T="string" Text="@Status" Color="@_color" Variant="Variant.Filled" Size="Size.Small" Label="true">
+</MudChip>
+
+@code {
+    [Parameter]
+    public string Status { get; set; } = string.Empty;
+
+    private Color _color = Color.Default;
+
+    protected override void OnParametersSet()
+    {
+        _color = StatusColorMapper.GetColorForStatus(Status);
+    }
+}

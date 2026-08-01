@@ -1,0 +1,291 @@
+@page "/new-ticket"
+@using Microsoft.AspNetCore.Components.Forms
+@using System.ComponentModel.DataAnnotations
+@using SimpleTicketSystem.Frontend.Services
+@inject ITicketApiClient TicketApiClient
+@inject LoadingStateService LoadState
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+<PageTitle>SimpleTicketSystem - New Ticket</PageTitle>
+
+<h1>Create New Ticket</h1>
+
+<EditForm Model="@_model">
+    <DataAnnotationsValidator />
+    <MudGrid>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_model.Name"
+                              For="@(() => _model.Name)"
+                              Label="Name"
+                              HelperText="Required, max 200 characters" />
+                <ValidationMessage For="@(() => _model.Name)" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_model.Description"
+                              For="@(() => _model.Description)"
+                              Label="Description"
+                              Lines="4"
+                              Sizing="InputSizing.Fixed" />
+                <ValidationMessage For="@(() => _model.Description)" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudDivider />
+                <MudText Typo="Typo.h6" Class="mt-4 mb-2">Implementation Steps</MudText>
+                @for (int i = 0; i < _model.ImplementationSteps.Count; i++)
+                {
+                    var stepIndex = i;
+                    <MudPaper @key="_model.ImplementationSteps[i]" Elevation="1" Class="mb-3 p-3">
+                        <MudGrid>
+                            <MudItem xs="11">
+                                <MudTextField @bind-Value="_model.ImplementationSteps[stepIndex].Content"
+                                             Label="@($"Step {stepIndex + 1}")"
+                                             Lines="3"
+                                             Sizing="InputSizing.Fixed"
+                                             Error="@(_stepValidationFailed && string.IsNullOrWhiteSpace(_model.ImplementationSteps[stepIndex].Content))" />
+                            </MudItem>
+                            <MudItem xs="1" Class="d-flex align-center">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                              Size="Size.Small"
+                                              OnClick="() => RemoveImplementationStep(stepIndex)" />
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+                }
+                <MudButton OnClick="AddImplementationStep" Variant="Variant.Outlined" Color="Color.Primary" Class="mt-2">
+                    <ChildContent>
+                        <MudIcon Icon="@Icons.Material.Filled.Add" /> Add Step
+                    </ChildContent>
+                </MudButton>
+            </MudItem>
+            <MudItem xs="12">
+                <MudDivider />
+                <MudText Typo="Typo.h6" Class="mt-4 mb-2">Validation Steps</MudText>
+                @for (int i = 0; i < _model.ValidationSteps.Count; i++)
+                {
+                    var stepIndex = i;
+                    <MudPaper @key="_model.ValidationSteps[i]" Elevation="1" Class="mb-3 p-3">
+                        <MudGrid>
+                            <MudItem xs="11">
+                                <MudTextField @bind-Value="_model.ValidationSteps[stepIndex].Content"
+                                             Label="@($"Step {stepIndex + 1}")"
+                                             Lines="3"
+                                             Sizing="InputSizing.Fixed"
+                                             Error="@(_stepValidationFailed && string.IsNullOrWhiteSpace(_model.ValidationSteps[stepIndex].Content))" />
+                            </MudItem>
+                            <MudItem xs="1" Class="d-flex align-center">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                              Size="Size.Small"
+                                              OnClick="() => RemoveValidationStep(stepIndex)" />
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+                }
+                <MudButton OnClick="AddValidationStep" Variant="Variant.Outlined" Color="Color.Primary" Class="mt-2">
+                    <ChildContent>
+                        <MudIcon Icon="@Icons.Material.Filled.Add" /> Add Step
+                    </ChildContent>
+                </MudButton>
+            </MudItem>
+            <MudItem xs="12">
+                <MudDivider />
+                <MudText Typo="Typo.h6" Class="mt-4 mb-2">Dependencies</MudText>
+
+                @if (!_ticketsLoaded && _loadError == null)
+                {
+                    <MudText Color="Color.Info">
+                        <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Class="mr-1" />
+                        Loading existing tickets...
+                    </MudText>
+                }
+
+                @if (!_ticketsLoaded && _loadError != null)
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Filled">
+                        @_loadError
+                    </MudAlert>
+                }
+
+                @if (_ticketsLoaded && _availableTickets.Count == 0)
+                {
+                    <MudText Color="Color.Info">No existing tickets to depend on.</MudText>
+                }
+
+                @if (_ticketsLoaded && _availableTickets.Count > 0)
+                {
+                    <MudSelect T="int" MultiSelection="true"
+                               SelectedValues="_model.DependsOnIds"
+                               SelectedValuesChanged="values => _model.DependsOnIds = values.ToList()"
+                               Label="Select ticket dependencies"
+                               HelperText="Tickets that must be completed before this one">
+                        @foreach (var ticket in _availableTickets)
+                        {
+                            <MudSelectItem T="int" Value="@ticket.Id">
+                                @( $"{ticket.Id} - {ticket.Name}" )
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+            </MudItem>
+        <MudItem xs="12" Class="mt-4">
+            <MudDivider />
+            <MudButton @onclick="HandleCreateClick"
+                       Color="Color.Primary"
+                       Variant="Variant.Filled"
+                       Disabled="@LoadState.CreateLoading"
+                       Class="mt-3">
+                @if (LoadState.CreateLoading)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                }
+                else
+                {
+                    <text>Create Ticket</text>
+                }
+            </MudButton>
+        </MudItem>
+        </MudGrid>
+</EditForm>
+
+@code {
+    private NewTicketModel _model = new();
+    private bool _stepValidationFailed = false;
+
+    // List of all existing tickets for dependency selection
+    private List<SummaryTicket> _availableTickets = new();
+    private bool _ticketsLoaded = false;
+    private string? _loadError = null;
+
+    public class SummaryTicket
+    {
+        public int Id { get; set; }
+        public string? Status { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+    }
+
+    private async Task LoadAvailableTicketsAsync()
+    {
+        try
+        {
+            var t_Dtos = await TicketApiClient.GetAllAsync();
+            _availableTickets = t_Dtos.Select(t => new SummaryTicket
+            {
+                Id = t.Id,
+                Status = t.Status,
+                Name = t.Name,
+                Description = t.Description
+            }).ToList();
+            _ticketsLoaded = true;
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Failed to load tickets: {ex.Message}";
+            _ticketsLoaded = false;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAvailableTicketsAsync();
+    }
+
+    public class StepInput
+    {
+        public string Content { get; set; } = string.Empty;
+        public List<string>? RequiredSkills { get; set; }
+    }
+
+    public class NewTicketModel
+    {
+        [Required(ErrorMessage = "Name is required.")]
+        [MaxLength(200, ErrorMessage = "Name must not exceed 200 characters.")]
+        public string Name { get; set; } = string.Empty;
+
+        public string? Description { get; set; }
+        public List<StepInput> ImplementationSteps { get; set; } = new() { new StepInput() };
+        public List<StepInput> ValidationSteps { get; set; } = new();
+        public List<int> DependsOnIds { get; set; } = new();
+    }
+
+    private bool ValidateSteps()
+    {
+        var tAllSteps = _model.ImplementationSteps.Concat(_model.ValidationSteps).ToList();
+        foreach (var tStep in tAllSteps)
+        {
+            if (string.IsNullOrWhiteSpace(tStep.Content))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static CreateTicketRequestDto MapToApiDto(NewTicketModel Model) => new(
+        Name: Model.Name,
+        Description: Model.Description,
+        Status: null,
+        ImplementationSteps: Model.ImplementationSteps.Count > 0
+            ? Model.ImplementationSteps.Select(s => new StepInputDto(s.Content, s.RequiredSkills?.Count > 0 ? string.Join(", ", s.RequiredSkills) : null)).ToList()
+            : null,
+        ValidationSteps: Model.ValidationSteps.Count > 0
+            ? Model.ValidationSteps.Select(s => new StepInputDto(s.Content, s.RequiredSkills?.Count > 0 ? string.Join(", ", s.RequiredSkills) : null)).ToList()
+            : null,
+        DependsOnIds: Model.DependsOnIds.Count > 0 ? Model.DependsOnIds : null);
+
+    private async Task HandleCreateClick()
+    {
+        if (string.IsNullOrWhiteSpace(_model.Name) || _model.Name.Length > 200)
+        {
+            Snackbar.Add("Name is required and must not exceed 200 characters.", Severity.Error);
+            return;
+        }
+
+        if (!ValidateSteps())
+        {
+            Snackbar.Add("All step content fields must have text.", Severity.Error);
+            return;
+        }
+
+        LoadState.CreateLoading = true;
+        try
+        {
+            var requestDto = MapToApiDto(_model);
+            await TicketApiClient.CreateAsync(requestDto);
+            Nav.NavigateTo(".");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to create ticket: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            LoadState.CreateLoading = false;
+        }
+    }
+
+    private void AddImplementationStep()
+    {
+        _model.ImplementationSteps.Add(new StepInput());
+    }
+
+    private void RemoveImplementationStep(int Index)
+    {
+        if (_model.ImplementationSteps.Count > 1)
+        {
+            _model.ImplementationSteps.RemoveAt(Index);
+        }
+    }
+
+    private void AddValidationStep()
+    {
+        _model.ValidationSteps.Add(new StepInput());
+    }
+
+    private void RemoveValidationStep(int Index)
+    {
+        if (_model.ValidationSteps.Count > 1)
+        {
+            _model.ValidationSteps.RemoveAt(Index);
+        }
+    }
+}

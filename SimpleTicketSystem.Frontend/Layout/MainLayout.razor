@@ -1,0 +1,31 @@
+﻿@inherits LayoutComponentBase
+
+<MudLayout>
+    <MudAppBar Color="Color.Primary" Fixed="true" Elevation="1">
+        <MudText Typo="Typo.h6" GutterBottom="false">SimpleTicketSystem</MudText>
+        <MudSpacer />
+        <MudText Typo="Typo.subtitle1" GutterBottom="false" Style="opacity: 0.8;">Development Task Tracker</MudText>
+        <MudIconButton Icon="home" Href="." Edge="Edge.End" />
+    </MudAppBar>
+
+    <MudDrawer Open="true" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="DrawerVariant.Persistent">
+        <NavMenu />
+    </MudDrawer>
+
+    <MudMainContent>
+        <article class="content" style="padding-left: 1rem; padding-right: 1rem;">
+            <GlobalErrorBoundary @ref="errorBoundary">
+                @Body
+            </GlobalErrorBoundary>
+        </article>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private GlobalErrorBoundary? errorBoundary;
+
+    protected override void OnParametersSet()
+    {
+        errorBoundary?.Recover();
+    }
+}

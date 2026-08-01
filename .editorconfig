@@ -1,0 +1,306 @@
+root = true
+
+[*]
+indent_size = 4
+insert_final_newline = true
+tab_style = space
+
+[*.cs]
+dotnet_diagnostic.CA1711.severity = none
+
+# MA0004: Use Task.ConfigureAwait(false) - suppress for web apps where SynchronizationContext is needed
+dotnet_diagnostic.MA0004.severity = none
+
+###############################################################################
+# StyleCop.Analyzers rule suppressions
+# These rules conflict with modern C# coding conventions and best practices.
+###############################################################################
+
+# SA0001: XML comment analysis disabled - not useful without proper documentation setup
+dotnet_diagnostic.SA0001.severity = none
+
+# SA1600: Elements must be documented - overly strict for internal code, XML docs not required everywhere
+dotnet_diagnostic.SA1600.severity = none
+
+# SA1633: File header required - conflicts with modern C# projects that don't use file headers
+dotnet_diagnostic.SA1633.severity = none
+
+# SA1101: Prefix local calls with this - conflicts with modern C# style preferring concise syntax
+dotnet_diagnostic.SA1101.severity = none
+
+# SA1513: Closing brace should not be followed by blank line - formatting preference conflict
+dotnet_diagnostic.SA1513.severity = none
+
+# SA1516: Elements should be separated by blank line - formatting preference conflict
+dotnet_diagnostic.SA1516.severity = none
+
+# SA1201: Elements should appear in the correct order - conflicts with modern C# organization preferences
+dotnet_diagnostic.SA1201.severity = none
+
+# SA1200: Using directive should appear within namespace - conflicts with implicit usings and top-level statements
+dotnet_diagnostic.SA1200.severity = none
+
+# SA1313: Parameter naming (lowercase) - conflicts with C# convention of PascalCase for record/DTO parameters
+dotnet_diagnostic.SA1313.severity = none
+
+# SA1400: Access modifiers required - conflicts with modern C# preferring implicit access levels
+dotnet_diagnostic.SA1400.severity = none
+
+# SA1413: Trailing comma in multi-line initializers - formatting preference conflict
+dotnet_diagnostic.SA1413.severity = none
+
+# SA1111: Closing parenthesis on line of last parameter - formatting preference conflict
+dotnet_diagnostic.SA1111.severity = none
+
+# SA1117: Parameters on same or separate lines - formatting preference conflict
+dotnet_diagnostic.SA1117.severity = none
+
+# SA1000: Keywords should not be preceded by a space - whitespace formatting conflict with existing code style
+dotnet_diagnostic.SA1000.severity = none
+
+# SA1009: Closing parenthesis should not be preceded by a space - whitespace formatting conflict
+dotnet_diagnostic.SA1009.severity = none
+
+# SA1011: Closing square bracket should be followed by a space - whitespace formatting conflict
+dotnet_diagnostic.SA1011.severity = none
+
+# SA1300: Elements should begin with uppercase - conflicts with convention: private methods prefixed with '_' (lowercase)
+dotnet_diagnostic.SA1300.severity = none
+
+# SA1308: Identifiers should not contain prefix 'm_' - conflicts with naming convention requiring m_ for private fields
+dotnet_diagnostic.SA1308.severity = none
+
+# SA1503: Braces should not be omitted - conflicts with convention: single-line if without brackets encouraged
+dotnet_diagnostic.SA1503.severity = none
+
+# SA1208/SA1210: Using directive ordering - conflicts with existing code organization
+dotnet_diagnostic.SA1208.severity = none
+dotnet_diagnostic.SA1210.severity = none
+
+# SA1128: Constructor initializers on own line - formatting preference conflict
+dotnet_diagnostic.SA1128.severity = none
+
+# SA1518: No blank lines at end of file - conflicts with insert_final_newline convention
+dotnet_diagnostic.SA1518.severity = none
+
+dotnet_diagnostic.SA1303.severity = none
+dotnet_diagnostic.SA1311.severity = none
+dotnet_diagnostic.SA1310.severity = none
+dotnet_diagnostic.SA1010.severity = none
+dotnet_diagnostic.SA1110.severity = none
+dotnet_diagnostic.SA1512.severity = none
+dotnet_diagnostic.SA1312.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.S927.severity = none
+dotnet_diagnostic.SA1116.severity = none
+dotnet_diagnostic.CA1725.severity = none
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.SA1133.severity = none
+dotnet_diagnostic.SA1028.severity = none
+dotnet_diagnostic.MA0025.severity = none
+dotnet_diagnostic.S4487.severity = none
+dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.SA1611.severity = none
+dotnet_diagnostic.SA1615.severity = none
+dotnet_diagnostic.S1135.severity = none
+dotnet_diagnostic.SA1623.severity = none
+dotnet_diagnostic.SA1618.severity = none
+
+
+###############################################################################
+# SonarAnalyzer.CSharp rule suppressions
+# These rules conflict with standard C# patterns and Aspire/Blazor conventions.
+###############################################################################
+
+# S3435: Utility classes shouldn't create instances - conflicts with static class usage in DI patterns
+dotnet_diagnostic.S3435.severity = none
+
+# S107: A method should not have too many parameters - overly strict for DTOs and service methods
+dotnet_diagnostic.S107.severity = none
+
+# S6781: JWT secret keys should not be disclosed - false positive for config-based secrets in development
+dotnet_diagnostic.S6781.severity = none
+
+# S1075: Hardcoded paths/URIs - false positive for development configuration and API endpoints
+dotnet_diagnostic.S1075.severity = none
+
+# S6966: Await async calls - false positive for ASP.NET Core top-level statements (EnsureCreatedAsync, RunAsync)
+dotnet_diagnostic.S6966.severity = none
+
+###############################################################################
+# Naming Rules - Enforced per C# Code Style SKILL conventions
+# These rules enforce naming from .roo/skills/code_style_c_sharp/SKILL.md
+###############################################################################
+
+# ============================================================
+# SYMBOL GROUPS - Define which symbols each rule applies to
+# ============================================================
+
+# All types (classes, structs, records, enums, interfaces, delegates)
+dotnet_naming_symbols.all_types.applicable_kinds = class, struct, interface, enum, delegate
+dotnet_naming_symbols.all_types.applicable_accessibilities = *
+
+# Namespaces
+dotnet_naming_symbols.namespaces.applicable_kinds = namespace
+
+# All methods (any accessibility)
+dotnet_naming_symbols.all_methods.applicable_kinds = method
+dotnet_naming_symbols.all_methods.applicable_accessibilities = *
+
+# Private methods specifically
+dotnet_naming_symbols.private_methods.applicable_kinds = method
+dotnet_naming_symbols.private_methods.applicable_accessibilities = private
+
+# All properties (any accessibility)
+dotnet_naming_symbols.all_properties.applicable_kinds = property
+dotnet_naming_symbols.all_properties.applicable_accessibilities = *
+
+# Private properties specifically
+dotnet_naming_symbols.private_properties.applicable_kinds = property
+dotnet_naming_symbols.private_properties.applicable_accessibilities = private
+
+# All fields (any accessibility) - excluding const fields
+dotnet_naming_symbols.all_fields.applicable_kinds = field
+dotnet_naming_symbols.all_fields.applicable_accessibilities = *
+dotnet_naming_symbols.all_fields.excluded_idioms = const
+
+# Private fields specifically - excluding const fields
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_fields.excluded_idioms = const
+
+# Enums only
+dotnet_naming_symbols.enums.applicable_kinds = enum
+
+# Const fields only
+dotnet_naming_symbols.const_fields.applicable_kinds = field
+dotnet_naming_symbols.const_fields.applicable_idioms = const
+
+# All parameters
+dotnet_naming_symbols.all_parameters.applicable_kinds = parameter
+
+# Local variables
+dotnet_naming_symbols.locals.applicable_kinds = local
+
+# Interfaces
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+
+# ============================================================
+# NAMING STYLES - Define the naming convention patterns
+# ============================================================
+
+# Standard PascalCase (for types, public members, parameters)
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+# ALL_UPPER_CASE with underscore separator (for enums)
+dotnet_naming_style.all_upper_with_underscore.capitalization = all_upper
+dotnet_naming_style.all_upper_with_underscore.word_separator = _
+
+# PascalCase with m_ prefix (for private fields and properties)
+dotnet_naming_style.pascal_with_m_prefix.capitalization = pascal_case
+dotnet_naming_style.pascal_with_m_prefix.required_prefix = m_
+
+# PascalCase with t_ prefix (for local variables)
+dotnet_naming_style.camel_with_t_prefix.capitalization = pascal_case
+dotnet_naming_style.camel_with_t_prefix.required_prefix = t_
+
+# PascalCase with _ prefix (for private methods like '_HandleEvent')
+dotnet_naming_style.pascal_with_underscore_prefix.capitalization = pascal_case
+dotnet_naming_style.pascal_with_underscore_prefix.required_prefix = _
+
+# Interface style: I + PascalCase
+dotnet_naming_style.interface_style.capitalization = pascal_case
+dotnet_naming_style.interface_style.required_prefix = I
+
+# ============================================================
+# NAMING RULES - Connect symbol groups to naming styles
+# ============================================================
+
+# Types must be PascalCase
+dotnet_naming_rule.types_pascal_case.symbols = all_types
+dotnet_naming_rule.types_pascal_case.style = pascal_case
+dotnet_naming_rule.types_pascal_case.severity = warning
+
+# Namespaces must be PascalCase
+dotnet_naming_rule.namespaces_pascal_case.symbols = namespaces
+dotnet_naming_rule.namespaces_pascal_case.style = pascal_case
+dotnet_naming_rule.namespaces_pascal_case.severity = warning
+
+# Public/protected/internal methods must be PascalCase
+dotnet_naming_rule.methods_pascal_case.symbols = all_methods
+dotnet_naming_rule.methods_pascal_case.style = pascal_case
+dotnet_naming_rule.methods_pascal_case.severity = warning
+
+# Private methods must have _ prefix (e.g. '_HandleEvent')
+dotnet_naming_rule.private_methods_underscore_prefix.symbols = private_methods
+dotnet_naming_rule.private_methods_underscore_prefix.style = pascal_with_underscore_prefix
+dotnet_naming_rule.private_methods_underscore_prefix.severity = warning
+
+# All properties must be PascalCase
+dotnet_naming_rule.properties_pascal_case.symbols = all_properties
+dotnet_naming_rule.properties_pascal_case.style = pascal_case
+dotnet_naming_rule.properties_pascal_case.severity = warning
+
+# Private properties must have m_ prefix (e.g. 'm_IsActive')
+dotnet_naming_rule.private_properties_m_prefix.symbols = private_properties
+dotnet_naming_rule.private_properties_m_prefix.style = pascal_with_m_prefix
+dotnet_naming_rule.private_properties_m_prefix.severity = warning
+
+# Public/protected/internal fields must be PascalCase
+dotnet_naming_rule.fields_pascal_case.symbols = all_fields
+dotnet_naming_rule.fields_pascal_case.style = pascal_case
+dotnet_naming_rule.fields_pascal_case.severity = warning
+
+# Private fields must have m_ prefix (e.g. 'm_UniqueIdentifier')
+dotnet_naming_rule.private_fields_m_prefix.symbols = private_fields
+dotnet_naming_rule.private_fields_m_prefix.style = pascal_with_m_prefix
+dotnet_naming_rule.private_fields_m_prefix.severity = warning
+
+# Enums must be ALL_UPPER_CASE with underscores (e.g. 'LOGIN_METHODS')
+dotnet_naming_rule.enums_all_upper.symbols = enums
+dotnet_naming_rule.enums_all_upper.style = all_upper_with_underscore
+dotnet_naming_rule.enums_all_upper.severity = warning
+
+# Const fields must be ALL_UPPER_CASE with underscores (same as enums, e.g. 'MAX_RETRIES')
+dotnet_naming_rule.consts_all_upper.symbols = const_fields
+dotnet_naming_rule.consts_all_upper.style = all_upper_with_underscore
+dotnet_naming_rule.consts_all_upper.severity = warning
+
+# Parameters must be PascalCase
+dotnet_naming_rule.parameters_pascal_case.symbols = all_parameters
+dotnet_naming_rule.parameters_pascal_case.style = pascal_case
+dotnet_naming_rule.parameters_pascal_case.severity = warning
+
+# Local variables must have t_ prefix (e.g. 't_ClientHandler')
+dotnet_naming_rule.locals_t_prefix.symbols = locals
+dotnet_naming_rule.locals_t_prefix.style = camel_with_t_prefix
+dotnet_naming_rule.locals_t_prefix.severity = warning
+
+# Interfaces must start with I
+dotnet_naming_rule.interfaces_i_prefix.symbols = interfaces
+dotnet_naming_rule.interfaces_i_prefix.style = interface_style
+dotnet_naming_rule.interfaces_i_prefix.severity = warning
+
+# Global severity for IDE1006 (naming rule violations) - enforces on build
+# Use 'warning' to surface naming violations; use #pragma warning disable IDE1006 selectively for override false positives
+dotnet_diagnostic.IDE1006.severity = warning
+
+###############################################################################
+# Aspire AppHost generated scripts - exclude from code analysis
+# These files are auto-generated by Aspire.AppHost.Sdk at runtime and should not
+# be subject to naming conventions or analyzer rules.
+###############################################################################
+
+[bin/**/Scripts/*.cs]
+generated_code = true
+
+
+###############################################################################
+# EF Core Migrations - exclude from code analysis
+# These files are auto-generated by dotnet ef migrations and should not
+# be subject to naming conventions or analyzer rules.
+###############################################################################
+
+[*/**/Migrations/*.cs]
+generated_code = true
+

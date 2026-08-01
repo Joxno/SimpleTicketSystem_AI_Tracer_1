@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="SimpleTicketSystem.Api/SimpleTicketSystem.Api.csproj" />
+  <Project Path="SimpleTicketSystem.AppHost/SimpleTicketSystem.AppHost.csproj" />
+  <Project Path="SimpleTicketSystem.Frontend/SimpleTicketSystem.Frontend.csproj" />
+  <Project Path="SimpleTicketSystem.ServiceDefaults/SimpleTicketSystem.ServiceDefaults.csproj" />
+</Solution>

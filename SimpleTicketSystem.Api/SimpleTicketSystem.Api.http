@@ -1,0 +1,6 @@
+@SimpleTicketSystem.Api_HostAddress = http://localhost:5067
+
+GET {{SimpleTicketSystem.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

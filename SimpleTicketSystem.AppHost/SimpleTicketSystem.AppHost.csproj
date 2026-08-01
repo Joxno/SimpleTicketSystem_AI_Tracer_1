@@ -1,0 +1,25 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.4.6">
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Blazor" Version="13.4.6-preview.1.26319.6" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
+    <PackageReference Include="Scalar.Aspire" Version="0.11.11" />
+    <ProjectReference Include="..\SimpleTicketSystem.Api\SimpleTicketSystem.Api.csproj" />
+    <ProjectReference Include="..\SimpleTicketSystem.Frontend\SimpleTicketSystem.Frontend.csproj" />
+    <ProjectReference Include="..\SimpleTicketSystem.ServiceDefaults\SimpleTicketSystem.ServiceDefaults.csproj" IsAspireProjectResource="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>f5d7d78c-7c04-497f-81aa-34ef6c6c6029</UserSecretsId>
+  </PropertyGroup>
+
+  <!-- Copy empty Directory.Build.props to output folder on build to block root analyzer rules from Aspire-generated scripts -->
+  <Target Name="CopyDirectoryBuildPropsToOutput" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)_Directory.Build.props" DestinationFiles="$(OutputPath)Directory.Build.props" />
+  </Target>
+
+</Project>

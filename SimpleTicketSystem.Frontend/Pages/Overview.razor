@@ -1,0 +1,231 @@
+@page "/"
+@using MudBlazor
+@using SimpleTicketSystem.Frontend.Services
+@inject Services.ITicketApiClient TicketApiClient
+@inject Services.IAppStateService AppStateService
+@inject LoadingStateService LoadState
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>SimpleTicketSystem - Overview</PageTitle>
+
+<h1>Ticket Overview</h1>
+
+<MudGrid>
+    <!-- Filter Row: Status dropdown + Search bar -->
+    <MudItem xs="12">
+        <MudGrid>
+            <MudItem xs="12" sm="4">
+                <MudText Typo="Typo.subtitle1" GutterBottom="true">Filter by Status:</MudText>
+                <MudSelect T="string"
+                           Value="@_selectedStatus"
+                           ValueChanged="@OnStatusChanged"
+                           Style="min-width: 200px;">
+                    <MudSelectItem Value="@AllStatusSentinel">All</MudSelectItem>
+                    @foreach (var status in StatusOptions)
+                    {
+                        <MudSelectItem Value="@status">@status</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" sm="8">
+                <MudText Typo="Typo.subtitle1" GutterBottom="true">Search Tickets:</MudText>
+                <MudTextField @bind-Value="_searchTerm"
+                              OnBlur="@(() => OnSearchInputChanged(_searchTerm))"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              Placeholder="Search by name or description..."
+                              Clearable="true"
+                              OnClearButtonClick="@OnSearchClear" />
+                @if (LoadState.SearchLoading)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" Class="ml-2" />
+                }
+            </MudItem>
+        </MudGrid>
+    </MudItem>
+
+    <!-- Ticket Table Row -->
+    <MudItem xs="12">
+        @if (_hasLoaded && _tickets.Count == 0)
+        {
+            <MudAlert Variant="Variant.Outlined" Severity="Severity.Info" Elevation="1" Class="ma-4 pa-6">
+                <div class="d-flex flex-column align-center text-center ga-3">
+                    <MudIcon Icon="@Icons.Material.Filled.Inbox" Size="Size.Large" />
+                    <h3>No Tickets Yet</h3>
+                    <p class="text-body1">Get started by creating your first ticket to track implementation and validation steps.</p>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="new-ticket">Create First Ticket</MudButton>
+                </div>
+            </MudAlert>
+        }
+        else if (_hasLoaded)
+        {
+            <MudTable Items="@_tickets" Hover="true" Breakpoint="Breakpoint.Sm" Loading="@LoadState.ListLoading">
+                <HeaderContent>
+                    <MudTh Style="width: 60px;">Id</MudTh>
+                    <MudTh Style="width: 120px;">Status</MudTh>
+                    <MudTh>Name</MudTh>
+                    <MudTh>Description</MudTh>
+                    <MudTh Style="width: 100px; text-align: center;">Dependencies</MudTh>
+                    <MudTh Style="width: 80px; text-align: center;">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Id">@context.Id</MudTd>
+                    <MudTd DataLabel="Status">@context.Status</MudTd>
+                    <MudTd DataLabel="Name">@context.Name</MudTd>
+                    <MudTd DataLabel="Description" Style="max-width: 300px; overflow: hidden; text-overflow: ellipsis;">@context.Description</MudTd>
+                    <MudTd DataLabel="Dependencies" Style="text-align: center;">
+                        @if (context.DependsOnIds.Count > 0)
+                        {
+                            var t_OutgoingIds = GetOutgoingDependencyIds(context);
+                            <MudTooltip Text="@($"Depends on: #{string.Join(", #", t_OutgoingIds)}")" Placement="Placement.Top">
+                                <MudIcon Icon="@Icons.Material.Filled.Link" Color="Color.Warning" Size="Size.Small" />
+                            </MudTooltip>
+                        }
+
+                        @if (HasIncomingDependencies(context.Id))
+                        {
+                            var t_DependentIds = GetDependentTicketIds(context.Id);
+                            <MudTooltip Text="@($"Required by: #{string.Join(", #", t_DependentIds)}")" Placement="Placement.Top">
+                                <MudIcon Icon="@Icons.Material.Filled.GroupWork" Color="Color.Info" Size="Size.Small" />
+                            </MudTooltip>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Actions" Style="text-align: center;">
+                        <MudTooltip Text="Edit this ticket" Placement="Placement.Top">
+                            <MudButton StartIcon="@Icons.Material.Filled.Edit"
+                                       Color="Color.Primary"
+                                       Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       Href="@($"tickets/{context.Id}/edit")" />
+                        </MudTooltip>
+
+                        <MudTooltip Text="Delete this ticket" Placement="Placement.Top">
+                            <MudButton StartIcon="@Icons.Material.Filled.Delete"
+                                       Color="Color.Error"
+                                       Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       OnClick="(() => DeleteTicketAsync(context.Id))" />
+                        </MudTooltip>
+                    </MudTd>
+                </RowTemplate>
+                <LoadingContent>
+                    <MudProgressCircular Indeterminate="true" Color="Color.Info" />
+                </LoadingContent>
+            </MudTable>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+    private const string AllStatusSentinel = "__all__";
+
+    private List<SummaryTicketDto> _tickets = new();
+    private bool _hasLoaded = false;
+    private string? _selectedStatus;
+    private string _searchTerm = string.Empty;
+    private readonly DebounceHelper _debouncer = new(DelayMilliseconds: 300);
+
+    // Valid statuses matching backend configuration (appsettings.json TicketWorkflow.ValidStatuses)
+    private static readonly string[] StatusOptions = { "Draft", "Ready", "InProgress", "Completed" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Subscribe to state change events so page re-renders when filter changes externally (e.g., deep link)
+        AppStateService.OnStateChange += (sender, e) => StateHasChanged();
+
+        // Restore filter and search state from URL query params
+        _selectedStatus = string.IsNullOrEmpty(AppStateService.State.StatusFilter) ? AllStatusSentinel : AppStateService.State.StatusFilter;
+        _searchTerm = AppStateService.State.SearchTerm ?? string.Empty;
+
+        await LoadTicketsAsync();
+    }
+
+    private async Task LoadTicketsAsync()
+    {
+        try
+        {
+            var t_FilterStatus = _selectedStatus == AllStatusSentinel ? null : _selectedStatus;
+            _tickets = await TicketApiClient.GetAllAsync(Status: t_FilterStatus, Search: _searchTerm);
+            _hasLoaded = true;
+        }
+        catch
+        {
+            _tickets = new();
+            _hasLoaded = true;
+        }
+    }
+
+    private bool HasIncomingDependencies(int ticketId)
+    {
+        return _tickets.Any(t => t.Id != ticketId && t.DependsOnIds.Contains(ticketId));
+    }
+
+    private List<int> GetDependentTicketIds(int ticketId)
+    {
+        return _tickets.Where(t => t.Id != ticketId && t.DependsOnIds.Contains(ticketId)).Select(t => t.Id).ToList();
+    }
+
+    private List<int> GetOutgoingDependencyIds(SummaryTicketDto ticket)
+    {
+        return ticket.DependsOnIds;
+    }
+
+    private async Task OnStatusChanged(string newStatus)
+    {
+        _selectedStatus = newStatus;
+        var t_ApiStatus = newStatus == AllStatusSentinel ? null : newStatus;
+        AppStateService.SetStatusFilter(t_ApiStatus);
+        await LoadTicketsAsync();
+    }
+
+    private void OnSearchInputChanged(string newValue)
+    {
+        _searchTerm = newValue;
+        AppStateService.SetSearchTerm(newValue);
+
+        // Debounce the API call - only execute after user stops typing for 300ms
+        _debouncer.Invoke(async () => await LoadTicketsAsync());
+    }
+
+    private async Task OnSearchClear()
+    {
+        _searchTerm = string.Empty;
+        AppStateService.SetSearchTerm(null);
+        await LoadTicketsAsync();
+    }
+
+    private async Task DeleteTicketAsync(int ticketId)
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            CloseButton = true
+        };
+
+        var dialog = await DialogService.ShowAsync<DeleteConfirmationDialog>($"Delete Ticket #{ticketId}?", new DialogParameters(), options);
+
+        var result = await dialog.Result;
+        if (result?.Canceled != false)
+            return;
+
+        try
+        {
+            await TicketApiClient.DeleteAsync(ticketId);
+
+            _tickets.RemoveAll(t => t.Id == ticketId);
+            Snackbar.Add("Ticket deleted successfully.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete ticket: {ex.Message}", Severity.Error);
+        }
+    }
+
+    public void Dispose()
+    {
+        AppStateService.OnStateChange -= (sender, e) => StateHasChanged();
+        _debouncer.Dispose();
+    }
+}

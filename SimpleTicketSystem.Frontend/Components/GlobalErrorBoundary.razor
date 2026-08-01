@@ -1,0 +1,25 @@
+@inherits ErrorBoundary
+@inject ILogger<GlobalErrorBoundary> Logger
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <MudAlert Variant="Variant.Filled" Severity="Severity.Error" Class="mt-4">
+        <MudText Typo="Typo.h5" GutterBottom="true">An unexpected error occurred</MudText>
+        <MudText Typo="Typo.body1" GutterBottom="true">@CurrentException.Message</MudText>
+        <MudButton Color="Color.Warning" Variant="Variant.Outlined" OnClick="@(_ => Recover())">
+            Try Again
+        </MudButton>
+    </MudAlert>
+}
+
+@code {
+    protected override Task OnErrorAsync(Exception ex)
+    {
+        Logger.LogError(ex, "Unhandled exception caught by GlobalErrorBoundary");
+        return Task.CompletedTask;
+    }
+}

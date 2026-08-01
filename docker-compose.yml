@@ -1,0 +1,18 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: SimpleTicketSystem.Api/Dockerfile
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: SimpleTicketSystem.Frontend
+      dockerfile: Dockerfile
+      args:
+        ApiBaseUrl: http://localhost:8080
+    ports:
+      - "80:80"
+    depends_on:
+      - api

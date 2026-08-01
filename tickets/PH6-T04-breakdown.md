@@ -1,0 +1,176 @@
+# Implement CreateTicketAsync - Dependency Validation
+
+## Ticket ID
+PH6-T04
+
+## Ticket Title
+Extend `CreateTicketAsync` in `TicketService` to Validate `DependsOnIds` Reference Existing Tickets and Persist Dependencies via Junction Table
+
+## Description & Scope
+
+Extend the existing `CreateTicketAsync` implementation (from PH6-T03) in [`TicketService`](SimpleTicketSystem.Api/Services/TicketService.cs) with dependency validation logic. After the basic ticket creation flow, this method will:
+
+1. Check whether each ID in the incoming `DependsOnIds` list from [`CreateTicketRequestDto`](SimpleTicketSystem.Api/Dtos/CreateTicketRequestDto.cs) references an existing ticket in the database
+2. Reject the entire operation with a clear error if any dependency ID does not exist
+3. Create [`TicketDependency`](SimpleTicketSystem.Api/Models/TicketDependency.cs) entities linking the new ticket to its target dependencies
+4. Persist the dependency records alongside the ticket via EF Core
+
+This ticket bridges PH6-T03 (basic create flow) and PH6-T05 (circular dependency detection). The validation ensures referential integrity: a ticket cannot depend on non-existent tickets. Circular dependency detection is deferred to PH6-T05, which will wrap this logic in a transaction with graph traversal.
+
+**In Scope:**
+- Add dependency ID existence validation inside `CreateTicketAsync` in [`TicketService`](SimpleTicketSystem.Api/Services/TicketService.cs)
+- Query existing tickets via `_context.Tickets` to verify each DependsOnId
+- Create and add `TicketDependency` entities for valid dependencies
+- Return appropriate error (`InvalidOperationException`) with descriptive message when validation fails
+- Update the return DTO projection to include actual dependency IDs
+
+**Out of Scope:**
+- Circular dependency detection (covered by PH6-T05)
+- Transaction wrapping for atomic rollback (added in PH6-T05)
+- Dependency validation on update operations (covered by PH6-T07)
+- Robust DependsOn parsing edge cases like trailing commas and whitespace (covered by PH6-T12)
+
+## Implementation Steps
+
+### Phase 1: Validate DependsOnIds Reference Existing Tickets
+
+- Step 1. In [`TicketService`](SimpleTicketSystem.Api/Services/TicketService.cs), inside the `CreateTicketAsync` method, add dependency validation logic after entity construction (Step 3 from PH6-T03) but before `_context.Tickets.Add(ticket)` and `SaveChangesAsync`. Insert this code block:
+
+```csharp
+// Validate that all DependsOnIds reference existing tickets
+if (request.DependsOnIds != null && request.DependsOnIds.Any())
+{
+    var existingTicketIds = await _context.Tickets.Select(t => t.Id).ToListAsync(ct);
+    
+    foreach (var depId in request.DependsOnIds)
+    {
+        if (!existingTicketIds.Contains(depId))
+        {
+            throw new InvalidOperationException(
+                $"Dependency ticket ID {depId} does not exist. All dependency IDs must reference existing tickets.");
+        }
+        
+        // Prevent self-dependency (ticket cannot depend on itself before it exists)
+        if (depId == 0 || depId < 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid dependency ticket ID: {depId}. Ticket IDs must be positive integers.");
+        }
+    }
+}
+```
+
+This validation runs after the ticket entity is constructed but before `SaveChangesAsync`, ensuring we do not persist invalid data. The query `_context.Tickets.Select(t => t.Id).ToListAsync(ct)` fetches all existing ticket IDs efficiently without loading full entities. Each provided dependency ID is checked against this set. If any ID does not exist, an `InvalidOperationException` is thrown with a descriptive message identifying the offending ID. This exception will be caught by the global ProblemDetails error handler (PH7-T08) and mapped to a 400 Bad Request response per SDS section 14.
+
+- Relevant Skills: csharp-code-style, best-practices-dotnet-web-api
+
+### Phase 2: Create TicketDependency Entities for Valid Dependencies
+
+- Step 2. After successful validation in [`TicketService`](SimpleTicketSystem.Api/Services/TicketService.cs), create `TicketDependency` entities to represent the dependency relationships. Add this code after the validation block and before `_context.Tickets.Add(ticket)`:
+
+```csharp
+// Create TicketDependency records for each valid dependency
+if (request.DependsOnIds != null && request.DependsOnIds.Any())
+{
+    // Note: ticket.Id will be populated after SaveChangesAsync.
+    // We need to add dependencies after the ticket is saved, or use a placeholder approach.
+    // Since EF Core tracks entities by reference, we can create dependencies now and they
+    // will be linked once ticket.Id is assigned.
+}
+```
+
+**Important consideration:** The `TicketDependency` entity requires both `SourceTicketId` (the new ticket) and `TargetTicketId` (existing tickets). However, the new ticket's ID is not yet known — it is auto-generated by SQLite AUTOINCREMENT after `SaveChangesAsync`. Therefore we must create the dependency records in two stages: first save the ticket to obtain its ID, then create and save the dependencies.
+
+- Relevant Skills: csharp-code-style, best-practices-dotnet-web-api
+
+### Phase 3: Persist Ticket First, Then Create Dependencies with Assigned ID
+
+- Step 3. Modify the persistence flow in [`TicketService`](SimpleTicketSystem.Api/Services/TicketService.cs) to save the ticket first (obtaining its auto-generated Id), then create and persist `TicketDependency` entities. Replace the existing single SaveChangesAsync call from PH6-T03 with a two-step approach:
+
+```csharp
+// First, add and save the ticket to obtain its auto-generated ID
+_context.Tickets.Add(ticket);
+await _context.SaveChangesAsync(ct);
+
+// Now that ticket.Id is populated, create TicketDependency records
+if (request.DependsOnIds != null && request.DependsOnIds.Any())
+{
+    foreach (var targetId in request.DependsOnIds)
+    {
+        var dependency = new TicketDependency
+        {
+            SourceTicketId = ticket.Id,
+            TargetTicketId = targetId
+        };
+        
+        _context.TicketDependencies.Add(dependency);
+    }
+    
+    // Save the dependency records
+    await _context.SaveChangesAsync(ct);
+}
+```
+
+This two-step approach ensures:
+- The ticket is persisted first, obtaining its SQLite AUTOINCREMENT ID
+- `TicketDependency` entities are created with valid `SourceTicketId` values (not zero or null)
+- Dependencies are saved in a second SaveChangesAsync call after the source ID is known
+- If dependency insertion fails, the ticket already exists but PH6-T05 will add transaction wrapping to make this atomic
+
+- Relevant Skills: csharp-code-style, best-practices-dotnet-web-api
+
+### Phase 4: Update Return DTO Projection to Include Dependency IDs
+
+- Step 4. In [`TicketService`](SimpleTicketSystem.Api/Services/TicketService.cs), update the return value projection at the end of `CreateTicketAsync` to include the actual dependency IDs instead of an empty list. Replace the placeholder from PH6-T03:
+
+```csharp
+return new TicketDetailDto
+{
+    Id = ticket.Id,
+    Status = ticket.Status,
+    Name = ticket.Name,
+    Description = ticket.Description,
+    ImplementationSteps = ticket.ImplementationSteps.Select(s => new StepDetailDto
+    {
+        Id = s.Id,
+        Content = s.Content,
+        RequiredSkills = s.RequiredSkills
+    }).ToList(),
+    ValidationSteps = ticket.ValidationSteps.Select(s => new StepDetailDto
+    {
+        Id = s.Id,
+        Content = s.Content,
+        RequiredSkills = s.RequiredSkills
+    }).ToList(),
+    DependsOnIds = request.DependsOnIds ?? new List<int>(), // Now populated with actual dependency IDs
+    CreatedAt = ticket.CreatedAt,
+    UpdatedAt = ticket.UpdatedAt
+};
+```
+
+The `DependsOnIds` field now reflects the actual dependencies stored in the database. When no dependencies are provided (`request.DependsOnIds` is null or empty), it defaults to an empty list consistent with SDS section 8.2 requirements (empty arrays, not null references).
+
+- Relevant Skills: csharp-code-style, best-practices-dotnet-web-api
+
+## Verification
+
+- Verification Step 1. Run `dotnet build SimpleTicketSystem.Api/SimpleTicketSystem.Api.csproj` and confirm zero compilation errors — the updated `CreateTicketAsync` method must compile cleanly against the existing interface contract from [`ITicketService`](SimpleTicketSystem.Api/Services/ITicketService.cs).
+- Verification Step 2. Inspect [`TicketService`](SimpleTicketSystem.Api/Services/TicketService.cs) to confirm: (a) dependency validation queries `_context.Tickets` for existing IDs, (b) invalid dependency IDs throw `InvalidOperationException`, (c) TicketDependency entities are created after ticket.Id is assigned, (d) the return DTO includes actual DependsOnIds values.
+- Verification Step 3. If PH6-T13 (DI registration) and PH7-T05 (POST endpoint) have been completed, start the API and send a POST request to `/api/tickets` with `DependsOnIds: [999]` where ticket ID 999 does not exist — verify the response returns HTTP 400 with ProblemDetails containing an error message about non-existent dependency.
+- Verification Step 4. Send a valid POST request with `DependsOnIds: [1, 2]` referencing existing tickets — verify the new ticket is created and the TicketDependencies table contains correct SourceTicketId/TargetTicketId records linking to those targets.
+
+## Depends On
+PH6-T03 (CreateTicketAsync basic flow implementation), PH4-T04 (Ticket relationship configuration with cascade delete and junction table)
+
+## References
+- [SDS Section 4.2 - TicketDependency Entity](system_design_specification.md#42-ticketdependency-entity) — Junction table entity definition with composite key and CHECK constraint
+- [SDS Section 6.1 - POST /api/tickets](system_design_specification.md#61-ticket-crud-operations) — Request/response shape including DependsOnIds field
+- [SDS Section 8.2 - Schema Design](system_design_specification.md#82-schema-design) — TicketDependencies table structure and foreign key relationships
+- [SDS Section 3 - Service Layer Business Rules](system_design_specification.md#3-building-blocks) — Dependencies must reference valid ticket IDs; robust DependsOn parsing requirements
+
+- Consideration: This ticket does not wrap the create operation in a transaction. PH6-T05 will add `using var transaction = await _context.Database.BeginTransactionAsync(ct)` to ensure atomicity: if dependency creation fails after the ticket is saved, the entire operation rolls back.
+- Consideration: The two-step SaveChangesAsync approach (save ticket first, then dependencies) is intentional because SQLite AUTOINCREMENT IDs are assigned at save time. PH6-T05 will consolidate this into a single transaction boundary for atomicity.
+- Evaluation: Querying all existing ticket IDs upfront (`_context.Tickets.Select(t => t.Id).ToListAsync()`) avoids N+1 query problems when multiple dependency IDs need validation. For the expected scale (< 100 users, limited tickets), loading all IDs is efficient and simple compared to per-ID existence checks.
+
+## Technology
+C#, .NET 10, ASP.NET Core Minimal API, Entity Framework Core, SQLite, Azure Aspire

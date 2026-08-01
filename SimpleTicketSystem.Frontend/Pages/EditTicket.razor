@@ -1,0 +1,256 @@
+@page "/tickets/{id:int}/edit"
+@using Microsoft.AspNetCore.Components.Forms
+@using System.ComponentModel.DataAnnotations
+@using SimpleTicketSystem.Frontend.Services
+@inject Services.IAppStateService AppStateService
+@inject LoadingStateService LoadState
+@inject Services.ITicketApiClient TicketApi
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+<h1>Edit Ticket</h1>
+
+@if (_isLoading)
+{
+    <MudProgressLinear Indeterminate="true" Class="mt-4" />
+}
+else if (_loadError != null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Filled">
+        @_loadError
+    </MudAlert>
+}
+else if (_ticket != null)
+{
+    <h2>Edit Ticket: @(_ticket.Name)</h2>
+
+    <EditForm Model="@_editModel">
+        <DataAnnotationsValidator />
+        <MudForm Model="@_editModel">
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_editModel.Name"
+                                  For="@(() => _editModel.Name)"
+                                  Label="Name"
+                                  HelperText="Required, max 200 characters" />
+                    <ValidationMessage For="@(() => _editModel.Name)" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_editModel.Description"
+                                  For="@(() => _editModel.Description)"
+                                  Label="Description"
+                                  Lines="4"
+                                  Sizing="InputSizing.Fixed" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudDivider />
+                    <MudText Typo="Typo.h6" Class="mt-4 mb-2">Implementation Steps</MudText>
+                    @for (int i = 0; i < _editModel.ImplementationSteps.Count; i++)
+                    {
+                        <MudTextField @bind-Value="_editModel.ImplementationSteps[i]"
+                                      Label="@($"Step {i + 1}")"
+                                      Lines="3"
+                                      Sizing="InputSizing.Fixed" />
+                        @if (_stepValidationFailed && i < _editModel.ImplementationSteps.Count)
+                        {
+                            if (string.IsNullOrWhiteSpace(_editModel.ImplementationSteps[i]))
+                            {
+                                <MudText Color="Color.Error" Class="mt-1">Step content cannot be empty.</MudText>
+                            }
+                        }
+                    }
+                </MudItem>
+                <MudItem xs="12">
+                    <MudDivider />
+                    <MudText Typo="Typo.h6" Class="mt-4 mb-2">Validation Steps</MudText>
+                    @for (int i = 0; i < _editModel.ValidationSteps.Count; i++)
+                    {
+                        <MudTextField @bind-Value="_editModel.ValidationSteps[i]"
+                                      Label="@($"Step {i + 1}")"
+                                      Lines="3"
+                                      Sizing="InputSizing.Fixed" />
+                        @if (_stepValidationFailed && i < _editModel.ValidationSteps.Count)
+                        {
+                            if (string.IsNullOrWhiteSpace(_editModel.ValidationSteps[i]))
+                            {
+                                <MudText Color="Color.Error" Class="mt-1">Step content cannot be empty.</MudText>
+                            }
+                        }
+                    }
+                </MudItem>
+                <MudItem xs="12">
+                    <MudDivider />
+                    <MudText Typo="Typo.h6" Class="mt-4 mb-2">Dependencies</MudText>
+                    <MudSelect T="int" MultiSelection="true"
+                               SelectedValues="_editModel.DependsOnIds"
+                               SelectedValuesChanged="values => _editModel.DependsOnIds = values.ToList()"
+                               Dense="true"
+                               Label="Select tickets this depends on"
+                               HelperText="This ticket cannot start until selected tickets are completed">
+                        @foreach (var t in _availableTickets)
+                        {
+                            <MudSelectItem T="int" Value="@t.Id">
+                                @( $"{t.Name} (ID: {t.Id})" )
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            </MudGrid>
+            <MudItem xs="12" Class="mt-4">
+                <MudDivider />
+                <MudButton @onclick="HandleUpdateClick"
+                           Color="Color.Primary"
+                           Variant="Variant.Filled"
+                           Disabled="@LoadState.UpdateLoading"
+                           Class="mt-3">
+                    @if (LoadState.UpdateLoading)
+                    {
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                    }
+                    else
+                    {
+                        <text>Update Ticket</text>
+                    }
+                </MudButton>
+            </MudItem>
+        </MudForm>
+    </EditForm>
+}
+else
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
+        Ticket data could not be loaded.
+    </MudAlert>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private TicketDetailDto? _ticket = null;
+    private bool _isLoading = true;
+    private string? _loadError = null;
+    private EditTicketModel _editModel = new();
+    private bool _stepValidationFailed = false;
+    private List<SummaryTicketDto> _availableTickets = new();
+
+    public class EditTicketModel
+    {
+        [Required(ErrorMessage = "Name is required.")]
+        [MaxLength(200, ErrorMessage = "Name must not exceed 200 characters.")]
+        public string Name { get; set; } = string.Empty;
+
+        public string? Description { get; set; }
+
+        public List<string> ImplementationSteps { get; set; } = new();
+        public List<string> ValidationSteps { get; set; } = new();
+        public List<int> DependsOnIds { get; set; } = new();
+    }
+
+    private void PopulateEditModel()
+    {
+        if (_ticket == null)
+            return;
+
+        _editModel = new EditTicketModel
+        {
+            Name = _ticket.Name,
+            Description = _ticket.Description,
+            ImplementationSteps = _ticket.ImplementationSteps
+                .Select(s => s.Content)
+                .ToList(),
+            ValidationSteps = _ticket.ValidationSteps
+                .Select(s => s.Content)
+                .ToList(),
+            DependsOnIds = _ticket.DependsOnIds.ToList()
+        };
+    }
+
+    private bool ValidateSteps()
+    {
+        var tAllSteps = _editModel.ImplementationSteps.Concat(_editModel.ValidationSteps).ToList();
+        foreach (var tStep in tAllSteps)
+        {
+            if (string.IsNullOrWhiteSpace(tStep))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static UpdateTicketRequestDto MapToUpdateDto(EditTicketModel Model)
+    {
+        return new UpdateTicketRequestDto
+        {
+            Name = string.IsNullOrWhiteSpace(Model.Name) ? null : Model.Name,
+            Description = string.IsNullOrWhiteSpace(Model.Description) ? null : Model.Description,
+            Status = null,
+            ImplementationSteps = Model.ImplementationSteps.Count > 0
+                ? Model.ImplementationSteps.Select(s => new StepInputDto(s, null)).ToList()
+                : null,
+            ValidationSteps = Model.ValidationSteps.Count > 0
+                ? Model.ValidationSteps.Select(s => new StepInputDto(s, null)).ToList()
+                : null,
+            DependsOnIds = Model.DependsOnIds.Count > 0 ? Model.DependsOnIds : null,
+        };
+    }
+
+    private async Task HandleUpdateClick()
+    {
+        if (string.IsNullOrWhiteSpace(_editModel.Name) || _editModel.Name.Length > 200)
+        {
+            Snackbar.Add("Name is required and must not exceed 200 characters.", Severity.Error);
+            return;
+        }
+
+        if (!ValidateSteps())
+        {
+            _stepValidationFailed = true;
+            StateHasChanged();
+            return;
+        }
+
+        LoadState.UpdateLoading = true;
+        try
+        {
+            var requestDto = MapToUpdateDto(_editModel);
+            await TicketApi.UpdateAsync(Id, requestDto);
+
+            Nav.NavigateTo(".");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to update ticket: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            LoadState.UpdateLoading = false;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        AppStateService.SetSelectedTicketId(Id);
+        await LoadTicketAsync();
+        _availableTickets = (await TicketApi.GetAllAsync())
+            .Where(t => t.Id != Id)
+            .ToList();
+    }
+
+    private async Task LoadTicketAsync()
+    {
+        try
+        {
+            _ticket = await TicketApi.GetByIdAsync(Id);
+            PopulateEditModel();
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Failed to load ticket: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}
